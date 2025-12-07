@@ -1,0 +1,83 @@
+@page "/"
+
+<PageTitle>LED Animator</PageTitle>
+
+<MudText Typo="Typo.h3" GutterBottom="true">LED Animator</MudText>
+<MudText Typo="Typo.body1" Class="mb-4">
+    Control your WLED devices via Art-Net/sACN with configurable effects and playlists.
+</MudText>
+
+<MudGrid>
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard>
+            <MudCardContent>
+                <MudIcon Icon="@Icons.Material.Filled.DeviceHub" Size="Size.Large" Color="Color.Primary" />
+                <MudText Typo="Typo.h5">Devices</MudText>
+                <MudText Typo="Typo.body2">Configure your WLED devices and segments</MudText>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/devices">Manage Devices</MudButton>
+            </MudCardActions>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard>
+            <MudCardContent>
+                <MudIcon Icon="@Icons.Material.Filled.AutoAwesome" Size="Size.Large" Color="Color.Secondary" />
+                <MudText Typo="Typo.h5">Effects</MudText>
+                <MudText Typo="Typo.body2">Create and customize LED animation effects</MudText>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/effects">Manage Effects</MudButton>
+            </MudCardActions>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard>
+            <MudCardContent>
+                <MudIcon Icon="@Icons.Material.Filled.QueueMusic" Size="Size.Large" Color="Color.Tertiary" />
+                <MudText Typo="Typo.h5">Playlists</MudText>
+                <MudText Typo="Typo.body2">Chain effects together into sequences</MudText>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/playlists">Manage Playlists</MudButton>
+            </MudCardActions>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" sm="6" md="3">
+        <MudCard>
+            <MudCardContent>
+                <MudIcon Icon="@Icons.Material.Filled.PlayArrow" Size="Size.Large" Color="Color.Success" />
+                <MudText Typo="Typo.h5">Animate</MudText>
+                <MudText Typo="Typo.body2">Trigger animations and get API URLs</MudText>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Text" Color="Color.Primary" Href="/animate">Start Animation</MudButton>
+            </MudCardActions>
+        </MudCard>
+    </MudItem>
+</MudGrid>
+
+<MudText Typo="Typo.h5" Class="mt-8 mb-4">Quick Start</MudText>
+
+<MudTimeline TimelinePosition="TimelinePosition.Start">
+    <MudTimelineItem Color="Color.Primary" Size="Size.Small">
+        <MudText Typo="Typo.body1"><strong>1. Add a Device</strong></MudText>
+        <MudText Typo="Typo.body2">Configure your WLED device with its IP address and LED count</MudText>
+    </MudTimelineItem>
+    <MudTimelineItem Color="Color.Secondary" Size="Size.Small">
+        <MudText Typo="Typo.body1"><strong>2. Create Effects</strong></MudText>
+        <MudText Typo="Typo.body2">Design custom effects or use the built-in ones</MudText>
+    </MudTimelineItem>
+    <MudTimelineItem Color="Color.Tertiary" Size="Size.Small">
+        <MudText Typo="Typo.body1"><strong>3. Generate API Key</strong></MudText>
+        <MudText Typo="Typo.body2">Create an API key for external integrations</MudText>
+    </MudTimelineItem>
+    <MudTimelineItem Color="Color.Success" Size="Size.Small">
+        <MudText Typo="Typo.body1"><strong>4. Trigger Animations</strong></MudText>
+        <MudText Typo="Typo.body2">Use the web UI or copy the API URL for automation</MudText>
+    </MudTimelineItem>
+</MudTimeline>

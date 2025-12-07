@@ -1,0 +1,138 @@
+@page "/playlists"
+@inject ApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<PageTitle>Playlists</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Playlists</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="OpenAddDialog" Class="mb-4">
+    Add Playlist
+</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else if (!_playlists.Any())
+{
+    <MudAlert Severity="Severity.Info">
+        No playlists yet. Create one to chain effects together.
+    </MudAlert>
+}
+else
+{
+    <MudGrid>
+        @foreach (var playlist in _playlists)
+        {
+            <MudItem xs="12" md="6">
+                <MudCard>
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@playlist.Name</MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            @if (playlist.Loop)
+                            {
+                                <MudChip T="string" Size="Size.Small" Color="Color.Info">Loop</MudChip>
+                            }
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        @if (!string.IsNullOrEmpty(playlist.Description))
+                        {
+                            <MudText Typo="Typo.body2" Class="mb-2">@playlist.Description</MudText>
+                        }
+                        <MudText Typo="Typo.body2">
+                            Total Duration: @TimeSpan.FromMilliseconds(playlist.TotalDurationMs).ToString(@"mm\:ss\.fff")
+                        </MudText>
+
+                        @if (playlist.Items.Any())
+                        {
+                            <MudList T="string" Dense="true" Class="mt-2">
+                                @foreach (var item in playlist.Items.OrderBy(i => i.SortOrder))
+                                {
+                                    <MudListItem>
+                                        @item.SortOrder. @(item.EffectName ?? $"Effect #{item.EffectId}")
+                                        - @TimeSpan.FromMilliseconds(item.DurationMs).ToString(@"mm\:ss\.fff")
+                                    </MudListItem>
+                                }
+                            </MudList>
+                        }
+                        else
+                        {
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">No items in playlist</MudText>
+                        }
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Text" Color="Color.Error"
+                                   OnClick="@(() => DeletePlaylist(playlist))">Delete</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<PlaylistDto> _playlists = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadPlaylists();
+    }
+
+    private async Task LoadPlaylists()
+    {
+        _loading = true;
+        try
+        {
+            _playlists = await Api.GetPlaylistsAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading playlists: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var dialog = await DialogService.ShowAsync<PlaylistDialog>("Add Playlist",
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadPlaylists();
+        }
+    }
+
+    private async Task DeletePlaylist(PlaylistDto playlist)
+    {
+        var confirm = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{playlist.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            try
+            {
+                await Api.DeletePlaylistAsync(playlist.Id);
+                Snackbar.Add("Playlist deleted", Severity.Success);
+                await LoadPlaylists();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error deleting playlist: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

@@ -1,0 +1,135 @@
+@page "/devices"
+@inject ApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<PageTitle>Devices</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">WLED Devices</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="OpenAddDialog" Class="mb-4">
+    Add Device
+</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else
+{
+    <MudGrid>
+        @foreach (var device in _devices)
+        {
+            <MudItem xs="12" md="6" lg="4">
+                <MudCard Elevation="2">
+                    <MudCardHeader>
+                        <CardHeaderContent>
+                            <MudText Typo="Typo.h6">@device.Name</MudText>
+                            <MudText Typo="Typo.body2" Color="Color.Secondary">@device.IpAddress</MudText>
+                        </CardHeaderContent>
+                        <CardHeaderActions>
+                            <MudChip T="string" Color="@(device.IsEnabled ? Color.Success : Color.Error)" Size="Size.Small">
+                                @(device.IsEnabled ? "Enabled" : "Disabled")
+                            </MudChip>
+                        </CardHeaderActions>
+                    </MudCardHeader>
+                    <MudCardContent>
+                        <MudText Typo="Typo.body2">Pixels: @device.PixelCount</MudText>
+                        <MudText Typo="Typo.body2">RGB Config: @device.RgbConfiguration</MudText>
+                        <MudText Typo="Typo.body2">Protocol: @device.Protocol</MudText>
+                        <MudText Typo="Typo.body2">Universe: @device.Universe</MudText>
+                        @if (device.Segments.Any())
+                        {
+                            <MudText Typo="Typo.body2" Class="mt-2">
+                                <strong>Segments:</strong> @device.Segments.Count
+                            </MudText>
+                        }
+                    </MudCardContent>
+                    <MudCardActions>
+                        <MudButton Variant="Variant.Text" Color="Color.Primary"
+                                   OnClick="@(() => OpenEditDialog(device))">Edit</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Secondary"
+                                   Href="@($"/devices/{device.Id}/segments")">Segments</MudButton>
+                        <MudButton Variant="Variant.Text" Color="Color.Error"
+                                   OnClick="@(() => DeleteDevice(device))">Delete</MudButton>
+                    </MudCardActions>
+                </MudCard>
+            </MudItem>
+        }
+    </MudGrid>
+}
+
+@code {
+    private List<DeviceDto> _devices = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDevices();
+    }
+
+    private async Task LoadDevices()
+    {
+        _loading = true;
+        try
+        {
+            _devices = await Api.GetDevicesAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading devices: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var dialog = await DialogService.ShowAsync<DeviceDialog>("Add Device");
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadDevices();
+        }
+    }
+
+    private async Task OpenEditDialog(DeviceDto device)
+    {
+        var parameters = new DialogParameters<DeviceDialog>
+        {
+            { x => x.Device, device }
+        };
+        var dialog = await DialogService.ShowAsync<DeviceDialog>("Edit Device", parameters);
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadDevices();
+        }
+    }
+
+    private async Task DeleteDevice(DeviceDto device)
+    {
+        var confirm = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{device.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            try
+            {
+                await Api.DeleteDeviceAsync(device.Id);
+                Snackbar.Add("Device deleted", Severity.Success);
+                await LoadDevices();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error deleting device: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

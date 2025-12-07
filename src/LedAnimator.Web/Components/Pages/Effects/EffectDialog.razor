@@ -1,0 +1,137 @@
+@inject ApiClient Api
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_isEdit ? "Edit Effect" : "Add Effect")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudGrid>
+            <MudItem xs="12" md="6">
+                <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+            </MudItem>
+            <MudItem xs="12" md="6">
+                <MudSelect @bind-Value="_effectType" Label="Effect Type">
+                    @foreach (var type in Enum.GetValues<EffectType>())
+                    {
+                        <MudSelectItem Value="type">@type</MudSelectItem>
+                    }
+                </MudSelect>
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudColorPicker @bind-Value="_primaryColor" Label="Primary Color" DisableAlpha="true"
+                                PickerVariant="PickerVariant.Inline" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudColorPicker @bind-Value="_secondaryColor" Label="Secondary Color" DisableAlpha="true"
+                                PickerVariant="PickerVariant.Inline" />
+            </MudItem>
+            <MudItem xs="12" md="4">
+                <MudSlider @bind-Value="_brightness" Min="0" Max="255" Step="1">
+                    Brightness: @_brightness
+                </MudSlider>
+                <MudSlider @bind-Value="_speed" Min="0.1" Max="10.0" Step="0.1">
+                    Speed: @_speed.ToString("F1")
+                </MudSlider>
+                <MudSlider @bind-Value="_intensity" Min="0" Max="255" Step="1">
+                    Intensity: @_intensity
+                </MudSlider>
+            </MudItem>
+            <MudItem xs="12">
+                <MudSwitch @bind-Value="_mirror" Label="Mirror (start from both ends)" Color="Color.Primary" />
+                <MudSwitch @bind-Value="_reverse" Label="Reverse direction" Color="Color.Primary" />
+            </MudItem>
+            <MudItem xs="12">
+                <MudTextField @bind-Value="_description" Label="Description" Lines="2" />
+            </MudItem>
+        </MudGrid>
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [Parameter] public EffectDto? Effect { get; set; }
+
+    private bool _isEdit;
+    private string _name = "";
+    private EffectType _effectType = EffectType.FullOn;
+    private MudColor _primaryColor = new("#FFFFFF");
+    private MudColor _secondaryColor = new("#000000");
+    private int _brightness = 255;
+    private double _speed = 1.0;
+    private int _intensity = 128;
+    private bool _mirror;
+    private bool _reverse;
+    private string _description = "";
+
+    protected override void OnInitialized()
+    {
+        if (Effect != null)
+        {
+            _isEdit = true;
+            _name = Effect.Name;
+            _effectType = Effect.EffectType;
+            _primaryColor = new MudColor(Effect.PrimaryColor);
+            if (!string.IsNullOrEmpty(Effect.SecondaryColor))
+                _secondaryColor = new MudColor(Effect.SecondaryColor);
+            _brightness = Effect.Brightness;
+            _speed = Effect.Speed;
+            _intensity = Effect.Intensity;
+            _mirror = Effect.Mirror;
+            _reverse = Effect.Reverse;
+            _description = Effect.Description ?? "";
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (_isEdit && Effect != null)
+            {
+                await Api.UpdateEffectAsync(Effect.Id, new UpdateEffectDto
+                {
+                    Name = _name,
+                    EffectType = _effectType,
+                    PrimaryColor = _primaryColor.ToString(MudColorOutputFormats.Hex),
+                    SecondaryColor = _secondaryColor.ToString(MudColorOutputFormats.Hex),
+                    Brightness = (byte)_brightness,
+                    Speed = _speed,
+                    Intensity = (byte)_intensity,
+                    Mirror = _mirror,
+                    Reverse = _reverse,
+                    Description = _description
+                });
+                Snackbar.Add("Effect updated", Severity.Success);
+            }
+            else
+            {
+                await Api.CreateEffectAsync(new CreateEffectDto
+                {
+                    Name = _name,
+                    EffectType = _effectType,
+                    PrimaryColor = _primaryColor.ToString(MudColorOutputFormats.Hex),
+                    SecondaryColor = _secondaryColor.ToString(MudColorOutputFormats.Hex),
+                    Brightness = (byte)_brightness,
+                    Speed = _speed,
+                    Intensity = (byte)_intensity,
+                    Mirror = _mirror,
+                    Reverse = _reverse,
+                    Description = _description
+                });
+                Snackbar.Add("Effect created", Severity.Success);
+            }
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

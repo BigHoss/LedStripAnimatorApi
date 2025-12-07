@@ -1,0 +1,130 @@
+@page "/effects"
+@inject ApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@rendermode InteractiveServer
+
+<PageTitle>Effects</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Effects</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="OpenAddDialog" Class="mb-4">
+    Add Effect
+</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else
+{
+    <MudTable Items="_effects" Hover="true" Striped="true" Dense="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Type</MudTh>
+            <MudTh>Color</MudTh>
+            <MudTh>Brightness</MudTh>
+            <MudTh>Speed</MudTh>
+            <MudTh>Options</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Type">@context.EffectType</MudTd>
+            <MudTd DataLabel="Color">
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <div style="width: 24px; height: 24px; background-color: @context.PrimaryColor; border-radius: 4px; border: 1px solid #ccc;"></div>
+                    @context.PrimaryColor
+                </div>
+            </MudTd>
+            <MudTd DataLabel="Brightness">@context.Brightness</MudTd>
+            <MudTd DataLabel="Speed">@context.Speed.ToString("F1")</MudTd>
+            <MudTd DataLabel="Options">
+                @if (context.Mirror) { <MudChip T="string" Size="Size.Small">Mirror</MudChip> }
+                @if (context.Reverse) { <MudChip T="string" Size="Size.Small">Reverse</MudChip> }
+            </MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Edit" Size="Size.Small"
+                               OnClick="@(() => OpenEditDialog(context))" />
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => DeleteEffect(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@code {
+    private List<EffectDto> _effects = [];
+    private bool _loading = true;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadEffects();
+    }
+
+    private async Task LoadEffects()
+    {
+        _loading = true;
+        try
+        {
+            _effects = await Api.GetEffectsAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading effects: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenAddDialog()
+    {
+        var dialog = await DialogService.ShowAsync<EffectDialog>("Add Effect",
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadEffects();
+        }
+    }
+
+    private async Task OpenEditDialog(EffectDto effect)
+    {
+        var parameters = new DialogParameters<EffectDialog>
+        {
+            { x => x.Effect, effect }
+        };
+        var dialog = await DialogService.ShowAsync<EffectDialog>("Edit Effect", parameters,
+            new DialogOptions { MaxWidth = MaxWidth.Medium, FullWidth = true });
+        var result = await dialog.Result;
+        if (result is { Canceled: false })
+        {
+            await LoadEffects();
+        }
+    }
+
+    private async Task DeleteEffect(EffectDto effect)
+    {
+        var confirm = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{effect.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            try
+            {
+                await Api.DeleteEffectAsync(effect.Id);
+                Snackbar.Add("Effect deleted", Severity.Success);
+                await LoadEffects();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error deleting effect: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+}

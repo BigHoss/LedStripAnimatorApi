@@ -1,0 +1,106 @@
+@inject ApiClient Api
+@inject ISnackbar Snackbar
+
+<MudDialog>
+    <TitleContent>
+        <MudText Typo="Typo.h6">@(_isEdit ? "Edit Device" : "Add Device")</MudText>
+    </TitleContent>
+    <DialogContent>
+        <MudTextField @bind-Value="_name" Label="Name" Required="true" />
+        <MudTextField @bind-Value="_ipAddress" Label="IP Address" Required="true" />
+        <MudNumericField @bind-Value="_pixelCount" Label="Pixel Count" Min="1" Max="10000" />
+        <MudSelect @bind-Value="_rgbConfig" Label="RGB Configuration">
+            @foreach (var config in Enum.GetValues<RgbConfiguration>())
+            {
+                <MudSelectItem Value="config">@config</MudSelectItem>
+            }
+        </MudSelect>
+        <MudSelect @bind-Value="_protocol" Label="Protocol">
+            @foreach (var protocol in Enum.GetValues<ProtocolType>())
+            {
+                <MudSelectItem Value="protocol">@protocol</MudSelectItem>
+            }
+        </MudSelect>
+        <MudNumericField @bind-Value="_universe" Label="Universe" Min="0" Max="32767" />
+        <MudNumericField @bind-Value="_port" Label="Port" Min="1" Max="65535" />
+        <MudSwitch @bind-Value="_isEnabled" Label="Enabled" Color="Color.Primary" />
+    </DialogContent>
+    <DialogActions>
+        <MudButton OnClick="Cancel">Cancel</MudButton>
+        <MudButton Color="Color.Primary" OnClick="Submit">Save</MudButton>
+    </DialogActions>
+</MudDialog>
+
+@code {
+    [CascadingParameter] private IMudDialogInstance? MudDialog { get; set; }
+    [Parameter] public DeviceDto? Device { get; set; }
+
+    private bool _isEdit;
+    private string _name = "";
+    private string _ipAddress = "";
+    private int _pixelCount = 60;
+    private RgbConfiguration _rgbConfig = RgbConfiguration.GRB;
+    private ProtocolType _protocol = ProtocolType.ArtNet;
+    private int _universe = 1;
+    private int _port = 6454;
+    private bool _isEnabled = true;
+
+    protected override void OnInitialized()
+    {
+        if (Device != null)
+        {
+            _isEdit = true;
+            _name = Device.Name;
+            _ipAddress = Device.IpAddress;
+            _pixelCount = Device.PixelCount;
+            _rgbConfig = Device.RgbConfiguration;
+            _protocol = Device.Protocol;
+            _universe = Device.Universe;
+            _port = Device.Port;
+            _isEnabled = Device.IsEnabled;
+        }
+    }
+
+    private void Cancel() => MudDialog?.Cancel();
+
+    private async Task Submit()
+    {
+        try
+        {
+            if (_isEdit && Device != null)
+            {
+                await Api.UpdateDeviceAsync(Device.Id, new UpdateDeviceDto
+                {
+                    Name = _name,
+                    IpAddress = _ipAddress,
+                    PixelCount = _pixelCount,
+                    RgbConfiguration = _rgbConfig,
+                    Protocol = _protocol,
+                    Universe = _universe,
+                    Port = _port,
+                    IsEnabled = _isEnabled
+                });
+                Snackbar.Add("Device updated", Severity.Success);
+            }
+            else
+            {
+                await Api.CreateDeviceAsync(new CreateDeviceDto
+                {
+                    Name = _name,
+                    IpAddress = _ipAddress,
+                    PixelCount = _pixelCount,
+                    RgbConfiguration = _rgbConfig,
+                    Protocol = _protocol,
+                    Universe = _universe,
+                    Port = _port
+                });
+                Snackbar.Add("Device created", Severity.Success);
+            }
+            MudDialog?.Close(DialogResult.Ok(true));
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+    }
+}

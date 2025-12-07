@@ -1,0 +1,13 @@
+**/.git
+**/.gitignore
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/node_modules
+**/.idea
+*.md
+!README.md
+.env*
+docker-compose*.yml
+Dockerfile*

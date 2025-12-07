@@ -1,0 +1,177 @@
+@page "/apikeys"
+@inject ApiClient Api
+@inject IDialogService DialogService
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>API Keys</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">API Keys</MudText>
+
+<MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.Add"
+           OnClick="CreateApiKey" Class="mb-4">
+    Create API Key
+</MudButton>
+
+@if (_loading)
+{
+    <MudProgressLinear Color="Color.Primary" Indeterminate="true" />
+}
+else if (!_apiKeys.Any())
+{
+    <MudAlert Severity="Severity.Info">
+        No API keys yet. Create one to authenticate API requests.
+    </MudAlert>
+}
+else
+{
+    <MudTable Items="_apiKeys" Hover="true" Striped="true">
+        <HeaderContent>
+            <MudTh>Name</MudTh>
+            <MudTh>Key Prefix</MudTh>
+            <MudTh>Status</MudTh>
+            <MudTh>Scopes</MudTh>
+            <MudTh>Last Used</MudTh>
+            <MudTh>Created</MudTh>
+            <MudTh>Actions</MudTh>
+        </HeaderContent>
+        <RowTemplate>
+            <MudTd DataLabel="Name">@context.Name</MudTd>
+            <MudTd DataLabel="Key Prefix">
+                <code>@context.KeyPrefix...</code>
+            </MudTd>
+            <MudTd DataLabel="Status">
+                <MudChip T="string" Color="@(context.IsEnabled ? Color.Success : Color.Error)" Size="Size.Small">
+                    @(context.IsEnabled ? "Active" : "Disabled")
+                </MudChip>
+            </MudTd>
+            <MudTd DataLabel="Scopes">@context.Scopes</MudTd>
+            <MudTd DataLabel="Last Used">
+                @(context.LastUsedAt?.ToLocalTime().ToString("g") ?? "Never")
+            </MudTd>
+            <MudTd DataLabel="Created">@context.CreatedAt.ToLocalTime().ToString("g")</MudTd>
+            <MudTd DataLabel="Actions">
+                <MudIconButton Icon="@Icons.Material.Filled.Delete" Size="Size.Small" Color="Color.Error"
+                               OnClick="@(() => DeleteApiKey(context))" />
+            </MudTd>
+        </RowTemplate>
+    </MudTable>
+}
+
+@if (_newKey != null)
+{
+    <MudDialog @bind-Visible="_showNewKeyDialog">
+        <TitleContent>
+            <MudText Typo="Typo.h6">API Key Created</MudText>
+        </TitleContent>
+        <DialogContent>
+            <MudAlert Severity="Severity.Warning" Class="mb-4">
+                Copy this key now! It will not be shown again.
+            </MudAlert>
+            <MudTextField Value="_newKey.Key" Label="API Key" ReadOnly="true" Variant="Variant.Outlined"
+                          Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
+                          OnAdornmentClick="CopyNewKey" />
+        </DialogContent>
+        <DialogActions>
+            <MudButton Color="Color.Primary" OnClick="CloseNewKeyDialog">Close</MudButton>
+        </DialogActions>
+    </MudDialog>
+}
+
+@code {
+    private List<ApiKeyDto> _apiKeys = [];
+    private bool _loading = true;
+    private ApiKeyCreatedDto? _newKey;
+    private bool _showNewKeyDialog;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadApiKeys();
+    }
+
+    private async Task LoadApiKeys()
+    {
+        _loading = true;
+        try
+        {
+            _apiKeys = await Api.GetApiKeysAsync();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading API keys: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task CreateApiKey()
+    {
+        var name = await DialogService.ShowMessageBox(
+            "Create API Key",
+            (MarkupString)"<p>Enter a name for this API key:</p>",
+            yesText: "Create",
+            cancelText: "Cancel");
+
+        if (name != null)
+        {
+            try
+            {
+                _newKey = await Api.CreateApiKeyAsync(new CreateApiKeyDto
+                {
+                    Name = "New API Key",
+                    Scopes = "animate"
+                });
+
+                if (_newKey != null)
+                {
+                    _showNewKeyDialog = true;
+                    await LoadApiKeys();
+                }
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error creating API key: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private async Task DeleteApiKey(ApiKeyDto apiKey)
+    {
+        var confirm = await DialogService.ShowMessageBox(
+            "Confirm Delete",
+            $"Are you sure you want to delete '{apiKey.Name}'?",
+            yesText: "Delete", cancelText: "Cancel");
+
+        if (confirm == true)
+        {
+            try
+            {
+                await Api.DeleteApiKeyAsync(apiKey.Id);
+                Snackbar.Add("API key deleted", Severity.Success);
+                await LoadApiKeys();
+            }
+            catch (Exception ex)
+            {
+                Snackbar.Add($"Error deleting API key: {ex.Message}", Severity.Error);
+            }
+        }
+    }
+
+    private async Task CopyNewKey()
+    {
+        if (_newKey != null)
+        {
+            await JS.InvokeVoidAsync("navigator.clipboard.writeText", _newKey.Key);
+            Snackbar.Add("API key copied to clipboard!", Severity.Success);
+        }
+    }
+
+    private void CloseNewKeyDialog()
+    {
+        _showNewKeyDialog = false;
+        _newKey = null;
+    }
+}

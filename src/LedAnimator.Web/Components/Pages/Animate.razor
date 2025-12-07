@@ -1,0 +1,216 @@
+@page "/animate"
+@inject ApiClient Api
+@inject ISnackbar Snackbar
+@inject IJSRuntime JS
+@rendermode InteractiveServer
+
+<PageTitle>Animate</PageTitle>
+
+<MudText Typo="Typo.h4" GutterBottom="true">Trigger Animation</MudText>
+
+<MudGrid>
+    <MudItem xs="12" md="6">
+        <MudCard>
+            <MudCardContent>
+                <MudSelect @bind-Value="_selectedDeviceId" Label="Device" Required="true">
+                    @foreach (var device in _devices)
+                    {
+                        <MudSelectItem Value="device.Id">@device.Name (@device.IpAddress)</MudSelectItem>
+                    }
+                </MudSelect>
+
+                <MudRadioGroup @bind-Value="_animationType" Class="my-4">
+                    <MudRadio Value="@("effect")" Color="Color.Primary">Effect</MudRadio>
+                    <MudRadio Value="@("playlist")" Color="Color.Primary">Playlist</MudRadio>
+                </MudRadioGroup>
+
+                @if (_animationType == "effect")
+                {
+                    <MudSelect @bind-Value="_selectedEffectId" Label="Effect" Required="true">
+                        @foreach (var effect in _effects)
+                        {
+                            <MudSelectItem Value="effect.Id">@effect.Name (@effect.EffectType)</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+                else
+                {
+                    <MudSelect @bind-Value="_selectedPlaylistId" Label="Playlist" Required="true">
+                        @foreach (var playlist in _playlists)
+                        {
+                            <MudSelectItem Value="playlist.Id">@playlist.Name</MudSelectItem>
+                        }
+                    </MudSelect>
+                }
+
+                <MudNumericField @bind-Value="_runtimeMs" Label="Runtime (ms)" Min="100" Max="86400000" Class="mt-4" />
+
+                <MudExpansionPanels Class="mt-4">
+                    <MudExpansionPanel Text="Advanced Options">
+                        <MudSlider @bind-Value="_brightness" Min="0" Max="255" Step="1">
+                            Brightness Override: @(_brightness > 0 ? _brightness.ToString() : "Default")
+                        </MudSlider>
+                        <MudSlider @bind-Value="_speed" Min="0" Max="10" Step="0.1">
+                            Speed Override: @(_speed > 0 ? _speed.ToString("F1") : "Default")
+                        </MudSlider>
+                        <MudColorPicker @bind-Value="_colorOverride" Label="Color Override" DisableAlpha="true" />
+                    </MudExpansionPanel>
+                </MudExpansionPanels>
+            </MudCardContent>
+            <MudCardActions>
+                <MudButton Variant="Variant.Filled" Color="Color.Primary" StartIcon="@Icons.Material.Filled.PlayArrow"
+                           OnClick="TriggerAnimation" Disabled="_triggering">
+                    @if (_triggering)
+                    {
+                        <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="mr-2" />
+                    }
+                    Trigger Animation
+                </MudButton>
+            </MudCardActions>
+        </MudCard>
+    </MudItem>
+
+    <MudItem xs="12" md="6">
+        <MudCard>
+            <MudCardHeader>
+                <CardHeaderContent>
+                    <MudText Typo="Typo.h6">API URL</MudText>
+                </CardHeaderContent>
+            </MudCardHeader>
+            <MudCardContent>
+                <MudText Typo="Typo.body2" Class="mb-2">
+                    Use this URL to trigger the animation from external systems:
+                </MudText>
+                <MudTextField @bind-Value="_generatedUrl" Label="API URL" ReadOnly="true" Variant="Variant.Outlined"
+                              Adornment="Adornment.End" AdornmentIcon="@Icons.Material.Filled.ContentCopy"
+                              OnAdornmentClick="CopyUrl" />
+                <MudAlert Severity="Severity.Info" Class="mt-2">
+                    Include your API key as a query parameter (<code>api_key=YOUR_KEY</code>) or header (<code>X-Api-Key</code>) for authentication.
+                </MudAlert>
+            </MudCardContent>
+        </MudCard>
+
+        @if (_lastResponse != null)
+        {
+            <MudCard Class="mt-4">
+                <MudCardHeader>
+                    <CardHeaderContent>
+                        <MudText Typo="Typo.h6">Last Response</MudText>
+                    </CardHeaderContent>
+                </MudCardHeader>
+                <MudCardContent>
+                    <MudAlert Severity="@(_lastResponse.Success ? Severity.Success : Severity.Error)">
+                        @_lastResponse.Message
+                    </MudAlert>
+                    @if (_lastResponse.Success)
+                    {
+                        <MudText Class="mt-2">Animation ID: @_lastResponse.AnimationId</MudText>
+                        <MudText>Device: @_lastResponse.DeviceName</MudText>
+                        <MudText>Effect: @_lastResponse.AnimationName</MudText>
+                        @if (_lastResponse.EstimatedCompletion.HasValue)
+                        {
+                            <MudText>Estimated completion: @_lastResponse.EstimatedCompletion.Value.ToLocalTime()</MudText>
+                        }
+                    }
+                </MudCardContent>
+            </MudCard>
+        }
+    </MudItem>
+</MudGrid>
+
+@code {
+    private List<DeviceDto> _devices = [];
+    private List<EffectDto> _effects = [];
+    private List<PlaylistDto> _playlists = [];
+
+    private int _selectedDeviceId;
+    private int _selectedEffectId;
+    private int _selectedPlaylistId;
+    private string _animationType = "effect";
+    private double _runtimeMs = 5000;
+    private int _brightness;
+    private double _speed;
+    private MudColor _colorOverride = new("#FFFFFF");
+    private string _generatedUrl = "";
+    private bool _triggering;
+    private AnimationResponse? _lastResponse;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            _devices = await Api.GetDevicesAsync();
+            _effects = await Api.GetEffectsAsync();
+            _playlists = await Api.GetPlaylistsAsync();
+
+            if (_devices.Any()) _selectedDeviceId = _devices.First().Id;
+            if (_effects.Any()) _selectedEffectId = _effects.First().Id;
+            if (_playlists.Any()) _selectedPlaylistId = _playlists.First().Id;
+
+            UpdateGeneratedUrl();
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error loading data: {ex.Message}", Severity.Error);
+        }
+    }
+
+    private void UpdateGeneratedUrl()
+    {
+        var request = BuildRequest();
+        _generatedUrl = Api.GetAnimationUrl(request, "http://localhost:5000");
+    }
+
+    private AnimationRequest BuildRequest()
+    {
+        return new AnimationRequest
+        {
+            DeviceId = _selectedDeviceId,
+            EffectId = _animationType == "effect" ? _selectedEffectId : null,
+            PlaylistId = _animationType == "playlist" ? _selectedPlaylistId : null,
+            RuntimeInMs = _runtimeMs,
+            Brightness = _brightness > 0 ? (byte)_brightness : null,
+            Speed = _speed > 0 ? _speed : null,
+            Color = _brightness > 0 ? _colorOverride.ToString(MudColorOutputFormats.Hex) : null
+        };
+    }
+
+    private async Task TriggerAnimation()
+    {
+        _triggering = true;
+        try
+        {
+            var request = BuildRequest();
+            _lastResponse = await Api.TriggerAnimationAsync(request);
+
+            if (_lastResponse?.Success == true)
+            {
+                Snackbar.Add("Animation triggered!", Severity.Success);
+            }
+            else
+            {
+                Snackbar.Add(_lastResponse?.Message ?? "Failed to trigger animation", Severity.Error);
+            }
+        }
+        catch (Exception ex)
+        {
+            Snackbar.Add($"Error: {ex.Message}", Severity.Error);
+        }
+        finally
+        {
+            _triggering = false;
+        }
+    }
+
+    private async Task CopyUrl()
+    {
+        UpdateGeneratedUrl();
+        await JS.InvokeVoidAsync("navigator.clipboard.writeText", _generatedUrl);
+        Snackbar.Add("URL copied to clipboard!", Severity.Info);
+    }
+}
